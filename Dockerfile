@@ -1,19 +1,14 @@
-FROM node:22-alpine AS frontend
-WORKDIR /frontend
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
-COPY frontend ./
-RUN npm run build
+FROM golang:alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/cpa-billing ./cmd/cpa-billing
 
-FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLCONFIGDIR=/tmp/matplotlib
-ENV BILLING_FRONTEND_DIST=/app/frontend/dist
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata sqlite
 WORKDIR /app
-COPY pyproject.toml README.md ./
-COPY cpa_billing ./cpa_billing
-COPY static ./static
-COPY alembic.ini ./
-COPY migrations ./migrations
-COPY --from=frontend /frontend/dist ./frontend/dist
-RUN pip install --no-cache-dir .
+COPY --from=builder /out/cpa-billing /usr/local/bin/cpa-billing
 ENTRYPOINT ["cpa-billing"]
+CMD ["run", "--host", "0.0.0.0", "--port", "18417"]

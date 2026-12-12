@@ -1,4 +1,4 @@
-billing.shgao.top {
+billing.shgao.top, billing.shgao.dev {
 	log {
 		output file /var/log/caddy/billing-access.log
 		format json
