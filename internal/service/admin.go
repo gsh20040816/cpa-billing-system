@@ -1889,6 +1889,88 @@ func (s *Service) UpdatePricingRule(model string, rule *domain.ModelPriceRule, v
 	}, nil
 }
 
+// SetModelMultiplier updates the persistent per-model billing multiplier and rerates open cycles.
+func (s *Service) SetModelMultiplier(model, multiplier, reason, operatorType, operatorID string) (map[string]any, error) {
+	model = strings.TrimSpace(model)
+	reason = strings.TrimSpace(reason)
+	if model == "" || len(model) > 160 {
+		return nil, errBilling("模型名称无效")
+	}
+	if reason == "" {
+		return nil, errBilling("设置模型倍率必须填写原因")
+	}
+	multStr := strings.TrimSpace(multiplier)
+	if multStr == "" {
+		multStr = "1"
+	}
+	multPPM, err := ParseMultiplierToPPM(multStr, "模型倍率")
+	if err != nil {
+		return nil, err
+	}
+
+	s.writeMu.Lock()
+	now := db.NowMs()
+	tx, err := s.DB.Begin()
+	if err != nil {
+		s.writeMu.Unlock()
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	if multPPM == 1_000_000 {
+		if _, err := tx.Exec(`DELETE FROM model_multipliers WHERE model = ?`, model); err != nil {
+			s.writeMu.Unlock()
+			return nil, err
+		}
+	} else {
+		if _, err := tx.Exec(`
+			INSERT INTO model_multipliers (model, multiplier_ppm, updated_at_ms)
+			VALUES (?, ?, ?)
+			ON CONFLICT(model) DO UPDATE SET
+				multiplier_ppm = excluded.multiplier_ppm,
+				updated_at_ms = excluded.updated_at_ms`,
+			model, multPPM, now); err != nil {
+			s.writeMu.Unlock()
+			return nil, err
+		}
+	}
+
+	cRows, _ := tx.Query(`SELECT id, name FROM billing_cycles WHERE status != 'closed'`)
+	var openIDs []int64
+	var openNames []string
+	if cRows != nil {
+		for cRows.Next() {
+			var cid int64
+			var cn string
+			if cRows.Scan(&cid, &cn) == nil {
+				openIDs = append(openIDs, cid)
+				openNames = append(openNames, cn)
+			}
+		}
+		cRows.Close()
+	}
+	s.invalidateCyclePreviewsTx(tx, openIDs)
+	_, _, _ = operatorType, operatorID, reason
+	if err := tx.Commit(); err != nil {
+		s.writeMu.Unlock()
+		return nil, err
+	}
+	s.writeMu.Unlock()
+
+	rated, err := s.RerateOpenCycles()
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"model":          model,
+		"multiplier_ppm": multPPM,
+		"multiplier":     domain.FormatPlainDecimal(multPPM, 6),
+		"cycles":         openNames,
+		"rated_events":   rated,
+		"rating_status":  "completed",
+	}, nil
+}
+
 func insertPriceRulesTx(tx *sql.Tx, versionID int64, rules []*domain.ModelPriceRule) error {
 	stmt, err := tx.Prepare(`
 		INSERT INTO model_price_rules (

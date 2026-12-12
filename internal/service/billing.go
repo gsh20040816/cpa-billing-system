@@ -2318,8 +2318,14 @@ func modelPricePayload(rule *domain.ModelPriceRule) map[string]any {
 			"cache_creation":   priceRatePayload(&cc),
 		})
 	}
+	multPPM := int64(1_000_000)
+	if rule.MultiplierPPM != nil {
+		multPPM = *rule.MultiplierPPM
+	}
 	return map[string]any{
-		"model": rule.Model,
+		"model":          rule.Model,
+		"multiplier_ppm": multPPM,
+		"multiplier":     domain.FormatPlainDecimal(multPPM, 6),
 		"default": map[string]any{
 			"input":          priceRatePayload(&rule.InputNanoPerToken),
 			"output":         priceRatePayload(&rule.OutputNanoPerToken),

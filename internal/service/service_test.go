@@ -249,4 +249,35 @@ func TestSyncRollupAndCycleLifecycle(t *testing.T) {
 	}
 }
 
+func TestSetModelMultiplierReratesOpenCycle(t *testing.T) {
+	svc, _, cleanup := setupTestEnv(t)
+	defer cleanup()
+
+	if _, err := svc.SyncCPAMP(100); err != nil {
+		t.Fatalf("SyncCPAMP error: %v", err)
+	}
+	now := time.Now().In(svc.Settings.Location)
+	startStr := now.Add(-2 * time.Hour).Format("2006-01-02T15:04")
+	endStr := now.Add(2 * time.Hour).Format("2006-01-02T15:04")
+	if err := svc.CreateCycle("cycle-mult", startStr, endStr, 10000, "", nil, nil, "test", "1"); err != nil {
+		t.Fatalf("CreateCycle error: %v", err)
+	}
+
+	res, err := svc.SetModelMultiplier("gpt-5", "3", "3x promo", "web-admin", "admin-token")
+	if err != nil {
+		t.Fatalf("SetModelMultiplier error: %v", err)
+	}
+	if res["multiplier"] != "3" || res["rated_events"] != 2 {
+		t.Fatalf("unexpected result: %v", res)
+	}
+
+	uSum, err := svc.UsageSummary()
+	if err != nil {
+		t.Fatalf("UsageSummary error: %v", err)
+	}
+	if uSum["total_cost"] != "13.5000" {
+		t.Fatalf("expected 13.5000 total_cost after 3x multiplier, got %v", uSum["total_cost"])
+	}
+}
+
 var _ *sql.DB

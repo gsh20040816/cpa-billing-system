@@ -424,7 +424,23 @@ func (s *Service) loadPriceRules(versionID int64) (map[string]*domain.ModelPrice
 		domain.ContextPricesForRule(&r)
 		rules[r.Model] = &r
 	}
-	return rules, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if mRows, err := s.DB.Query(`SELECT model, multiplier_ppm FROM model_multipliers`); err == nil {
+		for mRows.Next() {
+			var model string
+			var multPPM int64
+			if mRows.Scan(&model, &multPPM) == nil {
+				if rule, ok := rules[model]; ok {
+					v := multPPM
+					rule.MultiplierPPM = &v
+				}
+			}
+		}
+		mRows.Close()
+	}
+	return rules, nil
 }
 
 type ownershipPeriod struct {

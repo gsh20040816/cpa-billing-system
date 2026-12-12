@@ -200,6 +200,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/admin/pools", s.handleCreatePool)
 	s.mux.HandleFunc("POST /api/admin/pricing-versions/sync", s.handleSyncPricing)
 	s.mux.HandleFunc("PUT /api/admin/pricing-rules", s.handleUpdatePricingRule)
+	s.mux.HandleFunc("PUT /api/admin/model-multipliers", s.handleSetModelMultiplier)
 	s.mux.HandleFunc("POST /api/admin/gradient-rules", s.handleCreateGradient)
 	s.mux.HandleFunc("PUT /api/admin/gradient-rules/{id}", s.handleUpdateGradient)
 	s.mux.HandleFunc("DELETE /api/admin/gradient-rules/{id}", s.handleDeleteGradient)
@@ -1372,6 +1373,28 @@ func (s *Server) handleSyncPricing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.svc.SyncUpstreamPrices(payload.Name, "web-admin", "admin-token", payload.Reason)
+	if err != nil {
+		handleErr(w, err)
+		return
+	}
+	writeJSON(w, 200, res)
+}
+
+func (s *Server) handleSetModelMultiplier(w http.ResponseWriter, r *http.Request) {
+	auth := s.requireAdmin(w, r)
+	if auth == nil || !verifyCSRF(w, r, auth) {
+		return
+	}
+	var payload struct {
+		Model      string `json:"model"`
+		Multiplier string `json:"multiplier"`
+		Reason     string `json:"reason"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeDetail(w, 422, "invalid payload")
+		return
+	}
+	res, err := s.svc.SetModelMultiplier(payload.Model, payload.Multiplier, payload.Reason, "web-admin", "admin-token")
 	if err != nil {
 		handleErr(w, err)
 		return

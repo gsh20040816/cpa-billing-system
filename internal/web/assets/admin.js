@@ -382,12 +382,13 @@ export function renderAdmin(root) {
             <div><h2 class="sheet-title">模型价格管理</h2><div class="sheet-sub">激活版本：${esc(adm.pricing_rules?.active_version?.name || '-')}</div></div>
             <div class="actions">
               <button id="pr-sync" type="button" class="btn">同步 CPAMP 价格</button>
+              <button id="pr-mult" type="button" class="btn">设置模型倍率</button>
               <button id="pr-add" type="button" class="btn primary">手动覆盖/新增模型</button>
             </div>
           </div>
           <div class="sheet-body flush">
             <table>
-              <thead><tr><th>模型</th><th class="num">Input/1M</th><th class="num">CacheRead/1M</th><th class="num">CacheCreate/1M</th><th class="num">Output/1M</th><th class="num">操作</th></tr></thead>
+              <thead><tr><th>模型</th><th class="num">Input/1M</th><th class="num">CacheRead/1M</th><th class="num">CacheCreate/1M</th><th class="num">Output/1M</th><th class="num">倍率</th><th class="num">操作</th></tr></thead>
               <tbody>${(adm.pricing_rules?.models || []).slice(0, 60).map((m) => `
                 <tr>
                   <td class="mono">${esc(m.model)}</td>
@@ -395,7 +396,11 @@ export function renderAdmin(root) {
                   <td class="num">${money(m.default?.cache_read?.usd_per_million)}</td>
                   <td class="num">${money(m.default?.cache_creation?.usd_per_million)}</td>
                   <td class="num">${money(m.default?.output?.usd_per_million)}</td>
-                  <td class="num"><button type="button" class="btn sm" data-pr-edit="${esc(m.model)}">编辑</button></td>
+                  <td class="num">${m.multiplier && m.multiplier !== '1' ? `<span class="tag warn">${esc(m.multiplier)}x</span>` : '1x'}</td>
+                  <td class="num">
+                    <button type="button" class="btn sm" data-pr-mult="${esc(m.model)}">倍率</button>
+                    <button type="button" class="btn sm" data-pr-edit="${esc(m.model)}">编辑</button>
+                  </td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -594,6 +599,27 @@ export function renderAdmin(root) {
       })
       document.getElementById('pr-add').onclick = () => openPriceDlg(null)
       panel.querySelectorAll('[data-pr-edit]').forEach((b) => { b.onclick = () => openPriceDlg((adm.pricing_rules?.models || []).find((m) => m.model === b.dataset.prEdit)) })
+
+      const openMultDlg = (m = null) => openModal({
+        title: m ? `设置模型倍率 · ${m.model}` : '设置模型倍率',
+        bodyHTML: `
+          <div class="field"><label>模型名</label><input id="mm-mod" class="input mono" value="${esc(m?.model || '')}" ${m ? 'disabled' : ''} placeholder="例如 gpt-6.3-astra"></div>
+          <div class="field"><label>倍率（例如 3 或 0.5；留空或填 1 恢复默认 1x）</label><input id="mm-mult" class="input" value="${esc(m?.multiplier || '1')}" placeholder="1"></div>
+          <div class="field"><label>修改原因</label><input id="mm-rsn" class="input" required></div>`,
+        footerHTML: `<button type="button" class="btn" data-close>取消</button><button type="button" id="mm-go" class="btn primary">保存并重算</button>`,
+        onMount: () => {
+          document.getElementById('mm-go').onclick = async (e) => {
+            const r = await mutate('/api/admin/model-multipliers', {
+              model: document.getElementById('mm-mod').value,
+              multiplier: document.getElementById('mm-mult').value,
+              reason: document.getElementById('mm-rsn').value,
+            }, '模型倍率已更新并重算开放账期', 'PUT', e.currentTarget, '保存中...')
+            if (r) closeModal()
+          }
+        },
+      })
+      document.getElementById('pr-mult').onclick = () => openMultDlg(null)
+      panel.querySelectorAll('[data-pr-mult]').forEach((b) => { b.onclick = () => openMultDlg((adm.pricing_rules?.models || []).find((m) => m.model === b.dataset.prMult)) })
     }
 
     if (tab === 'adjustments') {

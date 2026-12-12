@@ -809,6 +809,7 @@ async function viewPricing() {
         rows.push({
           model: m.model,
           input: rate('input'), cr: rate('cache_read'), cc: rate('cache_creation'), output: rate('output'),
+          mult: m.multiplier && m.multiplier !== '1' ? `${esc(m.multiplier)}x` : '1x',
           range: `${idx === 0 ? '0' : '> ' + num(th)} — ${nextTh ? '≤ ' + num(nextTh) : '∞'}`,
         })
       })
@@ -862,8 +863,8 @@ async function viewPricing() {
         </div>
         <div class="sheet-body flush">
           <table>
-            <thead><tr><th>模型</th><th class="num">Input</th><th class="num">Cache Read</th><th class="num">Cache Create</th><th class="num">Output</th><th class="num">上下文区间</th></tr></thead>
-            <tbody>${rows.slice(0, 200).map((r) => `<tr><td class="mono">${esc(r.model)}</td><td class="num">${r.input}</td><td class="num">${r.cr}</td><td class="num">${r.cc}</td><td class="num">${r.output}</td><td class="num">${esc(r.range)}</td></tr>`).join('')}</tbody>
+            <thead><tr><th>模型</th><th class="num">Input</th><th class="num">Cache Read</th><th class="num">Cache Create</th><th class="num">Output</th><th class="num">倍率</th><th class="num">上下文区间</th></tr></thead>
+            <tbody>${rows.slice(0, 200).map((r) => `<tr><td class="mono">${esc(r.model)}</td><td class="num">${r.input}</td><td class="num">${r.cr}</td><td class="num">${r.cc}</td><td class="num">${r.output}</td><td class="num">${r.mult}</td><td class="num">${esc(r.range)}</td></tr>`).join('')}</tbody>
           </table>
         </div>
       </section>`

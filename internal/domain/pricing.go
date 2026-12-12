@@ -43,6 +43,7 @@ type ModelPriceRule struct {
 	CacheCreationConfigured    bool
 	RawJSON                    string
 	ContextPrices              []ContextPrice
+	MultiplierPPM              *int64
 }
 
 func NanoRateFromPerMillion(val string) (int64, error) {
@@ -295,6 +296,17 @@ func RateEvent(rule *ModelPriceRule, t EventTokens, tier string) (costNano int64
 	addTerm(readTokens, crRate)
 	addTerm(t.CacheCreationTokens, ccRate)
 	addTerm(t.OutputTokens, outRate)
+	if rule.MultiplierPPM != nil {
+		mult := *rule.MultiplierPPM
+		if mult <= 0 {
+			return 0, longContext
+		}
+		if mult != 1_000_000 {
+			total.Mul(total, big.NewInt(mult))
+			total.Add(total, big.NewInt(500_000))
+			total.Div(total, big.NewInt(1_000_000))
+		}
+	}
 	return total.Int64(), longContext
 }
 

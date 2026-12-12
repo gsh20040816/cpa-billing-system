@@ -86,3 +86,24 @@ func TestRateEventWithContextAndTiers(t *testing.T) {
 		t.Fatalf("expected %d, got %d", wantLC, costLC)
 	}
 }
+
+func TestRateEventWithModelMultiplier(t *testing.T) {
+	m3 := int64(3_000_000)
+	rule := &ModelPriceRule{
+		Model:              "gpt-6.3-astra",
+		InputNanoPerToken:  2_000,
+		OutputNanoPerToken: 10_000,
+		MultiplierPPM:      &m3,
+	}
+	cost, _ := RateEvent(rule, EventTokens{InputTokens: 1_000, OutputTokens: 500}, "default")
+	// base = 1000*2000 + 500*10000 = 7_000_000; 3x = 21_000_000
+	if cost != 21_000_000 {
+		t.Fatalf("expected 21000000, got %d", cost)
+	}
+	mZero := int64(0)
+	rule.MultiplierPPM = &mZero
+	costZero, _ := RateEvent(rule, EventTokens{InputTokens: 1_000, OutputTokens: 500}, "default")
+	if costZero != 0 {
+		t.Fatalf("expected 0, got %d", costZero)
+	}
+}

@@ -176,6 +176,12 @@ CREATE TABLE IF NOT EXISTS model_price_rules (
 	PRIMARY KEY (pricing_version_id, model)
 );
 
+CREATE TABLE IF NOT EXISTS model_multipliers (
+	model TEXT PRIMARY KEY,
+	multiplier_ppm INTEGER NOT NULL DEFAULT 1000000,
+	updated_at_ms INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS resource_pools (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name TEXT NOT NULL UNIQUE,
